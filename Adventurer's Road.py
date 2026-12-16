@@ -318,8 +318,13 @@ else:
             if st.button("Cross the bridge"):
                 st.session_state.room_number += 1
                 st.rerun()
-    # elif room == "village2":
-    #     show_room(
-    #         "Beyond the Bridge",
-    #         "You made it safely across the bridge and completed your adventure!",
-    #     )
+    elif room == "village2":
+        show_room("Second Village", "You come across a villaeg on the other side of the bridge and tell them the bridge is now clear!")
+        if st.button("Celebrate"):
+            st.balloons()
+            st.write("Congratualtions!!! You have completed the game. Thanks for playing!")
+        st.write("Would you like to play again")
+        if st.button("restart game"):
+                start_game(st.session_state.player_name)
+                st.rerun()
+        st.stop()
