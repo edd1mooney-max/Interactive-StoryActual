@@ -14,42 +14,6 @@ TROLL_DAMAGE_BY_WEAPON = {"Sword and Shield":{"damage": 22},"Spear": {"damage":3
 
 ITEM_PRICES = {"Deer hide": 20,"Boar meat": 20,"Wolf pelt": 30,"Healing potion": 20,}
 
-def generate_story(room, action, outcome, fallback):
-    """Ask Gemini to narrate an event, as in the final app."""
-    if client is None:
-        return fallback
- 
-    inventory_text = ", ".join(st.session_state.inventory)
- 
-    prompt =f"""
-You are the storyteller for a fantasy adventure game called Adventurer's Road
- 
-Player: {st.session_state.player_name}
-Room: {room}
-Health: {st.session_state.health} / {st.session_state.max_health}
-Inventory: {inventory_text}
- 
-Action: {action}
-Outcome: {outcome}
- 
-Describe what happens in 30-50 words.
- 
-Use second person.
-Use atmospheric fantasy language avoiding cliches.
-Do not change the outcome.
-Do not change health or inventory.
-Do not introduce new choices. """  
-    try:
-        interaction = client.interactions.create(
-            model="gemini-3.5-flash-lite",
-            input=prompt,
-            generation_config={"thinking_level": "minimal"})
-        if interaction.output_text:
-            return interaction.output_text
-        return fallback
-    except Exception as error:
-        st.error(f"Gemini error: {error} ")
-        return fallback
 
 
 
@@ -106,7 +70,6 @@ def troll_turn():
     st.session_state.health = max(0, st.session_state.health - damage)
     if st.session_state.health == 0:
         st.session_state.result_type = "fail"
-        st.session_state.result_message = (f"{st.session_state.player_name} was defeated by the troll.")
         st.rerun()
 
 
@@ -114,6 +77,7 @@ def start_game(name):
     """Set the same starting values and five-room route as the final app."""
     st.session_state.game_started = True
     st.session_state.player_name = name
+    st.session_state.result_type = ""
     st.session_state.health = 100
     st.session_state.max_health = 100
     st.session_state.coins = 0
@@ -121,12 +85,7 @@ def start_game(name):
     st.session_state.rooms = ["cave", "plains", "village",
         "shop", "inn", "bridge", "village2"]
     st.session_state.room_number = 0
-    st.session_state.result_type = ""
-    st.session_state.result_message = ""
-    st.session_state.result_value = ""
-    st.session_state.action_complete = False
     st.session_state.chest_searched = False
-    st.session_state.chest_loot = ""
     st.session_state.hunt_complete = False
     st.session_state.hunt_result = ""
     st.session_state.boar_complete = False
@@ -135,12 +94,62 @@ def start_game(name):
     st.session_state.troll_started = False
     st.session_state.troll_health = 100
     st.session_state.troll_max_health = 100
+    st.session_state.storys = {}
  
-def show_room(title, description):
+def show_room(title):
     """Display a room heading and its description."""
     st.header(title)
-    st.write(description)
  
+def generate_story(room, action, outcome, fallback):
+    """Ask Gemini to narrate an event, as in the final app."""
+    if client is None:
+        return fallback
+ 
+    inventory_text = ", ".join(st.session_state.inventory)
+ 
+    prompt =f"""
+You are the storyteller for a dark fantasy adventure game called Adventurer's Road.
+ 
+Player: {st.session_state.player_name}
+Room: {room}
+Health: {st.session_state.health} / {st.session_state.max_health}
+Inventory: {inventory_text}
+ 
+Action: {action}
+Outcome: {outcome}
+ 
+Describe what happens in 30-50 words.
+ 
+Use second person.
+Use atmospheric fantasy language.
+Do not change the outcome.
+Do not change health or inventory.
+Do not introduce new choices.   
+ 
+"""
+    try:
+        interaction = client.interactions.create(
+            model="gemini-3.5-flash-lite",
+            input=prompt,
+            generation_config={"thinking_level": "minimal"}
+        )
+        if interaction.output_text:
+            return interaction.output_text
+        return fallback
+    except Exception as error:
+        st.error(f"Gemini error: {error} ")
+        return fallback
+
+def show_narrated_scene(scene, title, description):
+    st.header(title)
+    if scene not in st.session_state.storys:
+        st.session_state.storys[scene] = generate_story(
+            room=title,
+            action="Enter the scene",
+            outcome=description,
+            fallback=description,
+        )
+    st.write(st.session_state.storys[scene])
 
 def show_player_info():
     """Show the player information in the sidebar."""
@@ -200,7 +209,11 @@ else:
     room = get_current_room()
 
     if room == "cave":
-        show_room("Cave", "You wake up in a dark cave, with no memory of how you got here.")
+        show_narrated_scene(
+            "cave",
+            "Cave",
+            "You wake in a dark cave with no memory of how you got there. You see an exit toward grassland plains and a chest.",
+        )
 
         if not st.session_state.chest_searched:
             if st.button("Search the chest"):
@@ -210,23 +223,21 @@ else:
                     "Bow and arrows"
                 ])
                 st.session_state.inventory.append(st.session_state.chest_loot)
-                story = generate_story("Cave", "Opened the chest", f"Recieved {st.session_state.chest_loot}", f"You have found {st.session_state.chest_loot} ")
-                st.write(story)
                 st.session_state.chest_searched = True
         else:
             st.success(f"You found a: {st.session_state.chest_loot}")
-            st.write(st.session_state.chest_story)
+
         if st.button("Go to the exit of the cave"):
             st.session_state.room_number += 1
             st.rerun()
     elif room == "plains":
-        show_room("Plains", "You step out of the cave and find yourself in a vast grassland.")
-        st.write("The sun is shining, and you can see a road leading to a forest in the distance.")
+        show_narrated_scene(
+            "plains",
+            "Plains",
+            "You leave the cave into a vast grassland. The sun shines over the tall grass and you spot some animals, a road leads toward a village.",
+        )
 
         if "Bow and arrows" in st.session_state.inventory:
-            bow_damage = WEAPONS["Bow and arrows"]["damage"]
-            st.write(f"A deer grazes among the tall grass. Your bow deals {bow_damage} damage.")
-
             if not st.session_state.hunt_complete:
                 if st.button("Hunt the deer"):
                     st.session_state.hunt_complete = True
@@ -271,8 +282,7 @@ else:
                         st.info("The wolf fled into the forest.")
 
                     if random.randint(1, 100) <= 60:
-                        damage_taken = random.randint(10, 25)
-                        take_damage(damage_taken)
+                        take_damage( random.randint(10, 25))
             else:
                 st.caption("The wolf encounter is complete.")
 
@@ -280,8 +290,11 @@ else:
             st.session_state.room_number += 1
             st.rerun()    
     elif room == "village":
-        show_room("Village", "You arrive at a small village bustling with activity.")
-        st.write("Villagers are going about their daily routines, and you can see a shop and an inn in the distance.")
+        show_narrated_scene(
+            "village",
+            "Village",
+            "You arrive at a small village bustling with activity. Villagers go about their routines, with a shop and inn nearby.",
+        )
 
         if st.button("Visit the inn"):
             st.session_state.room_number += 2
@@ -297,7 +310,11 @@ else:
                 st.session_state.room_number += 3
                 st.rerun()
     elif room == "inn":
-        show_room("Village Inn", "You enter the inn and are greeted by the innkeeper.")
+        show_narrated_scene(
+            "inn",
+            "Village Inn",
+            "You enter the village inn and are greeted by the innkeeper.",
+        )
         if st.button("Rest for the night (10 coins)"):
             if st.session_state.coins >= 10:
                 st.session_state.coins -= 10
@@ -312,7 +329,11 @@ else:
             st.session_state.room_number -= 2
             st.rerun()
     elif room == "shop":
-        show_room("Village Shop", "A merchant smiles at you from behind a crowded counter.")
+        show_narrated_scene(
+            "shop",
+            "Village Shop",
+            "A merchant smiles at you from behind a crowded counter in the village shop.",
+        )
         st.metric("Coins", st.session_state.coins)
 
         st.subheader("Buy")
@@ -334,9 +355,13 @@ else:
             st.rerun()
 
     elif room == "bridge":
-        show_room("The Bridge", "A troll blocks your path across the bridge.")
+        show_narrated_scene(
+            "bridge",
+            "The Bridge",
+            "A troll blocks your path across the bridge.",
+        )
         if st.session_state.result_type == "fail":
-            show_room("Game Over", st.session_state.result_message)
+            show_room("Game Over")
             if st.button("restart game"):
                 start_game(st.session_state.player_name)
                 st.rerun()
@@ -351,7 +376,6 @@ else:
             if st.button("Attack the troll"):
                 player_damge = player_attack_damage()
                 st.session_state.troll_health = max(0, st.session_state.troll_health - player_damge)
-                st.session_state.write = (f"You hit the troll for {player_damge} damage.")
                 if st.session_state.troll_health > 0:
                     troll_turn()
                 st.rerun()
@@ -361,7 +385,11 @@ else:
                 st.session_state.room_number += 1
                 st.rerun()
     elif room == "village2":
-        show_room("Second Village", "You come across a villaeg on the other side of the bridge and tell them the bridge is now clear!")
+        show_narrated_scene(
+            "village2",
+            "CrossBridge Village",
+            "You reach a village on the other side of the bridge and tell its people the way is clear.",
+        )
         if st.button("Celebrate"):
             st.balloons()
             st.write("Congratualtions!!! You have completed the game. Thanks for playing!")
