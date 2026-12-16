@@ -8,24 +8,16 @@ api_key = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key) if api_key else None
 import random
 
-WEAPONS = {
-    "Sword and Shield": {"damage": 25},
-    "Spear": {"damage": 30},
-    "Bow and arrows": {"damage": 20},
-}
+WEAPONS = {"Sword and Shield": {"damage": random.randint(15,35)},"Spear": {"damage": random.randint(20,40)},"Bow and arrows": {"damage": random.randint(15,25)},}
 
-TROLL_DAMAGE_BY_WEAPON = {
-    "Sword and Shield": 12,
-    "Spear": 18,
-    "Bow and arrows": 24,
-}
+TROLL_DAMAGE_BY_WEAPON = {"Sword and Shield": 22,"Spear": 30,"Bow and arrows": 24,}
 
-ITEM_PRICES = {
-    "Deer hide": 20,
-    "Boar meat": 20,
-    "Wolf pelt": 30,
-    "Healing potion": 20,
-}
+ITEM_PRICES = {"Deer hide": 20,"Boar meat": 20,"Wolf pelt": 30,"Healing potion": 20,}
+
+def player_attack_damage():
+    for weapon, stats in WEAPONS.items():
+        if weapon in st.session_state.inventory:
+            return stats["damage"]
 
 def sell_item(item_name):
     """Sell one copy of an inventory item."""
@@ -296,23 +288,18 @@ else:
 
     elif room == "bridge":
         show_room("The Bridge", "A troll blocks your path across the bridge.")
-        if st.session_state.troll_started == False:
+        if not st.session_state.troll_started:
             if st.button("Fight the troll"):
-                weapon = (item for item in st.session_state.inventory if item in WEAPONS)
-                st.session_state.troll_damage = TROLL_DAMAGE_BY_WEAPON.get(weapon)
                 st.session_state.troll_started = True
                 st.rerun()
         elif st.session_state.troll_health > 0:
-            st.write(f"Troll health: {st.session_state.troll_health}/100")
+            st.write(f"Troll health: {st.session_state.troll_health}/{st.session_state.troll_max_health}")
             if st.button("Attack the troll"):
-                attack_damage = (item for item in st.session_state.inventory if item in WEAPONS)
-                player_attack_damage = WEAPONS.get(attack_damage)
-                st.session_state.troll_health = max(0, st.session_state.troll_health - player_attack_damage)
-                st.session_state.write = (f"You hit the troll for {player_attack_damage} damage.")
+                player_damge = player_attack_damage()
+                st.session_state.troll_health = max(0, st.session_state.troll_health - player_damge)
+                st.session_state.write = (f"You hit the troll for {player_damge} damage.")
                 if st.session_state.troll_health > 0:
                     troll_turn()
-                else:
-                    st.session_state.write(" The troll falls, and the bridge is clear!")
                 st.rerun()
         else:
             st.success("The troll is defeated. The bridge is clear!")
