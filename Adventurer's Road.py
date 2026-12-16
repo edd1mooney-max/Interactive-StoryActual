@@ -14,6 +14,46 @@ TROLL_DAMAGE_BY_WEAPON = {"Sword and Shield":{"damage": 22},"Spear": {"damage":3
 
 ITEM_PRICES = {"Deer hide": 20,"Boar meat": 20,"Wolf pelt": 30,"Healing potion": 20,}
 
+def generate_story(room, action, outcome, fallback):
+    """Ask Gemini to narrate an event, as in the final app."""
+    if client is None:
+        return fallback
+ 
+    inventory_text = ", ".join(st.session_state.inventory)
+ 
+    prompt =f"""
+You are the storyteller for a fantasy adventure game called Adventurer's Road
+ 
+Player: {st.session_state.player_name}
+Room: {room}
+Health: {st.session_state.health} / {st.session_state.max_health}
+Inventory: {inventory_text}
+ 
+Action: {action}
+Outcome: {outcome}
+ 
+Describe what happens in 30-50 words.
+ 
+Use second person.
+Use atmospheric fantasy language avoiding cliches.
+Do not change the outcome.
+Do not change health or inventory.
+Do not introduce new choices. """  
+    try:
+        interaction = client.interactions.create(
+            model="gemini-3.5-flash-lite",
+            input=prompt,
+            generation_config={"thinking_level": "minimal"})
+        if interaction.output_text:
+            return interaction.output_text
+        return fallback
+    except Exception as error:
+        st.error(f"Gemini error: {error} ")
+        return fallback
+
+
+
+
 def player_attack_damage():
     for weapon, stats in WEAPONS.items():
         if weapon in st.session_state.inventory:
@@ -161,7 +201,6 @@ else:
 
     if room == "cave":
         show_room("Cave", "You wake up in a dark cave, with no memory of how you got here.")
-        st.write("You can see a light coming from the exit of the cave and a chest located in the corner. ")
 
         if not st.session_state.chest_searched:
             if st.button("Search the chest"):
@@ -171,9 +210,12 @@ else:
                     "Bow and arrows"
                 ])
                 st.session_state.inventory.append(st.session_state.chest_loot)
+                story = generate_story("Cave", "Opened the chest", f"Recieved {st.session_state.chest_loot}", f"You have found {st.session_state.chest_loot} ")
+                st.write(story)
                 st.session_state.chest_searched = True
         else:
-            st.success(f"You found a: {st.session_state.chest_loot}")  
+            st.success(f"You found a: {st.session_state.chest_loot}")
+            st.write(st.session_state.chest_story)
         if st.button("Go to the exit of the cave"):
             st.session_state.room_number += 1
             st.rerun()
