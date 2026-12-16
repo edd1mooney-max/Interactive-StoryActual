@@ -96,9 +96,10 @@ def start_game(name):
     st.session_state.troll_max_health = 100
     st.session_state.storys = {}
  
-def show_room(title):
+def show_room(title, description):
     """Display a room heading and its description."""
     st.header(title)
+    st.write(description)
  
 def generate_story(room, action, outcome, fallback):
     """Ask Gemini to narrate an event, as in the final app."""
@@ -361,7 +362,7 @@ else:
             "A troll blocks your path across the bridge.",
         )
         if st.session_state.result_type == "fail":
-            show_room("Game Over")
+            show_room("Game Over", "You have been defeated by the troll. Would you like to play again?")
             if st.button("restart game"):
                 start_game(st.session_state.player_name)
                 st.rerun()
