@@ -14,6 +14,12 @@ WEAPONS = {
     "Bow and arrows": {"damage": 20},
 }
 
+TROLL_DAMAGE_BY_WEAPON = {
+    "Sword and Shield": 12,
+    "Spear": 18,
+    "Bow and arrows": 24,
+}
+
 ITEM_PRICES = {
     "Deer hide": 20,
     "Boar meat": 20,
@@ -57,6 +63,15 @@ def take_damage(amount):
     st.session_state.health = max(0, st.session_state.health - amount)
     st.warning(f"You took {amount} damage! Health: {st.session_state.health}/{st.session_state.max_health}")
 
+
+def troll_turn():
+    damage = st.session_state.troll_damage
+    st.session_state.health = max(0, st.session_state.health - damage)
+    if st.session_state.health == 0:
+        st.session_state.result_type = "fail"
+        st.session_state.result_message = (f"{st.session_state.player_name} was defeated by the troll.")
+
+
 def start_game(name):
     """Set the same starting values and five-room route as the final app."""
     st.session_state.game_started = True
@@ -79,6 +94,10 @@ def start_game(name):
     st.session_state.boar_complete = False
     st.session_state.wolf_complete = False
     st.session_state.listened_to_rumours = False
+    st.session_state.troll_started = False
+    st.session_state.troll_health = 100
+    st.session_state.troll_max_health = 100
+    st.session_state.troll_damage = 18
  
 def show_room(title, description):
     """Display a room heading and its description."""
@@ -274,3 +293,34 @@ else:
         if st.button("Leave the shop"):
             st.session_state.room_number -= 1
             st.rerun()
+
+    elif room == "bridge":
+        show_room("The Bridge", "A troll blocks your path across the bridge.")
+        if st.session_state.troll_started == False:
+            if st.button("Fight the troll"):
+                weapon = (item for item in st.session_state.inventory if item in WEAPONS)
+                st.session_state.troll_damage = TROLL_DAMAGE_BY_WEAPON.get(weapon)
+                st.session_state.troll_started = True
+                st.rerun()
+        elif st.session_state.troll_health > 0:
+            st.write(f"Troll health: {st.session_state.troll_health}/100")
+            if st.button("Attack the troll"):
+                attack_damage = (item for item in st.session_state.inventory if item in WEAPONS)
+                player_attack_damage = WEAPONS.get(attack_damage)
+                st.session_state.troll_health = max(0, st.session_state.troll_health - player_attack_damage)
+                st.session_state.write = (f"You hit the troll for {player_attack_damage} damage.")
+                if st.session_state.troll_health > 0:
+                    troll_turn()
+                else:
+                    st.session_state.write(" The troll falls, and the bridge is clear!")
+                st.rerun()
+        else:
+            st.success("The troll is defeated. The bridge is clear!")
+            if st.button("Cross the bridge"):
+                st.session_state.room_number += 1
+                st.rerun()
+    # elif room == "village2":
+    #     show_room(
+    #         "Beyond the Bridge",
+    #         "You made it safely across the bridge and completed your adventure!",
+    #     )
