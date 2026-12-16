@@ -8,14 +8,19 @@ api_key = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key) if api_key else None
 import random
 
-WEAPONS = {"Sword and Shield": {"damage": random.randint(15,35)},"Spear": {"damage": random.randint(20,40)},"Bow and arrows": {"damage": random.randint(15,25)},}
+WEAPONS = {"Sword and Shield": {"damage": random.randint(10,35)},"Spear": {"damage": random.randint(15,40)},"Bow and arrows": {"damage": random.randint(10,25)},}
 
-TROLL_DAMAGE_BY_WEAPON = {"Sword and Shield": 22,"Spear": 30,"Bow and arrows": 24,}
+TROLL_DAMAGE_BY_WEAPON = {"Sword and Shield":{"damage": 22},"Spear": {"damage":30},"Bow and arrows": {"damage": 24}}
 
 ITEM_PRICES = {"Deer hide": 20,"Boar meat": 20,"Wolf pelt": 30,"Healing potion": 20,}
 
 def player_attack_damage():
     for weapon, stats in WEAPONS.items():
+        if weapon in st.session_state.inventory:
+            return stats["damage"]
+
+def troll_damage():
+    for weapon, stats in TROLL_DAMAGE_BY_WEAPON.items():
         if weapon in st.session_state.inventory:
             return stats["damage"]
 
@@ -57,11 +62,12 @@ def take_damage(amount):
 
 
 def troll_turn():
-    damage = st.session_state.troll_damage
+    damage = troll_damage()
     st.session_state.health = max(0, st.session_state.health - damage)
     if st.session_state.health == 0:
         st.session_state.result_type = "fail"
         st.session_state.result_message = (f"{st.session_state.player_name} was defeated by the troll.")
+        st.rerun()
 
 
 def start_game(name):
@@ -89,7 +95,6 @@ def start_game(name):
     st.session_state.troll_started = False
     st.session_state.troll_health = 100
     st.session_state.troll_max_health = 100
-    st.session_state.troll_damage = 18
  
 def show_room(title, description):
     """Display a room heading and its description."""
@@ -288,6 +293,13 @@ else:
 
     elif room == "bridge":
         show_room("The Bridge", "A troll blocks your path across the bridge.")
+        if st.session_state.result_type == "fail":
+            show_room("Game Over", st.session_state.result_message)
+            if st.button("restart game"):
+                start_game(st.session_state.player_name)
+                st.rerun()
+            st.stop()
+
         if not st.session_state.troll_started:
             if st.button("Fight the troll"):
                 st.session_state.troll_started = True
